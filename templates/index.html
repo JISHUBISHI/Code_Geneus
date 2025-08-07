@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeGenius - AI Programming Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.4.12/ace.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#4568DC',
+                        secondary: '#B06AB3',
+                        dark1: '#121826',
+                        dark2: '#1F2937',
+                        dark3: '#374151'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700;900&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0e1521;
+            color: #e2e8f0;
+        }
+        
+        .code-editor {
+            min-height: 300px;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        
+        #editor {
+            width: 100%;
+            height: 100%;
+            font-family: 'Fira Code', monospace;
+            font-size: 14px;
+        }
+        
+        .visualization-area {
+            position: relative;
+            min-height: 350px;
+            border-radius: 10px;
+            background: linear-gradient(145deg, #1d2838, #151f2b);
+            overflow: hidden;
+        }
+        
+        .array-element {
+            position: absolute;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-family: 'Fira Code', monospace;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .active-element {
+            border: 3px solid #60a5fa;
+            transform: translateY(-10px);
+            box-shadow: 0 10px 15px rgba(96, 165, 250, 0.3);
+            z-index: 10;
+        }
+        
+        .compared-element {
+            border: 3px solid #f87171;
+            transform: translateY(-7px);
+            box-shadow: 0 8px 12px rgba(248, 113, 113, 0.3);
+            z-index: 5;
+        }
+        
+        .time-complexity-chart {
+            background: rgba(30, 41, 59, 0.5);
+            border-radius: 10px;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(96, 165, 250, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(96, 165, 250, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(96, 165, 250, 0); }
+        }
+        
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+        
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #1a2233;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #4568DC;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="py-4 px-6 bg-dark1 border-b border-dark3 shadow-lg">
+        <div class="container mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="bg-gradient-to-br from-primary to-secondary w-10 h-10 rounded-xl flex items-center justify-center">
+                    <i class="fas fa-code text-white text-lg"></i>
+                </div>
+                <h1 class="text-2xl font-bold bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent">CodeGenius</h1>
+            </div>
+            <nav class="hidden md:block">
+                <ul class="flex space-x-8">
+                    <li><a href="#" class="text-gray-300 hover:text-white transition font-medium">Home</a></li>
+                    <li><a href="#" class="text-gray-300 hover:text-white transition font-medium">Problems</a></li>
+                    <li><a href="#" class="text-gray-300 hover:text-white transition font-medium">Learn</a></li>
+                    <li><a href="#" class="text-gray-300 hover:text-white transition font-medium">Leaderboard</a></li>
+                </ul>
+            </nav>
+            <div class="flex items-center space-x-4">
+                <button class="bg-gradient-to-r from-primary to-secondary text-white px-5 py-2 rounded-xl font-semibold hover:opacity-90 transition">
+                    <i class="fas fa-user-plus mr-2"></i>Sign Up
+                </button>
+                <button class="md:hidden text-gray-300">
+                    <i class="fas fa-bars text-2xl"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+    
+    <main class="container mx-auto px-4 py-8">
+        <div class="text-center mb-12">
+            <h2 class="text-4xl md:text-5xl font-bold mb-4">AI-Powered Competitive Programming Solutions</h2>
+            <p class="text-gray-400 max-w-3xl mx-auto text-lg">Describe a programming problem and instantly get optimized solutions with detailed complexity analysis and visual explanations</p>
+        </div>
+        
+        <!-- Problem Input Area -->
+        <div class="max-w-4xl mx-auto bg-dark2 rounded-2xl shadow-2xl p-6 mb-10">
+            <div class="flex items-center mb-6">
+                <div class="w-3 h-8 rounded bg-gradient-to-b from-primary to-secondary mr-4"></div>
+                <h3 class="text-2xl font-bold">Enter Your Programming Problem</h3>
+            </div>
+            
+            <div class="mb-6">
+                <div class="flex flex-wrap gap-4 mb-4">
+                    <div>
+                        <label class="block text-gray-400 mb-2">Algorithm Type</label>
+                        <select id="algorithmType" class="w-full md:w-48 bg-dark3 rounded-lg py-2 px-3 text-gray-300 border border-dark3 focus:outline-none focus:border-primary">
+                            <option value="sorting">Sorting</option>
+                            <option value="searching">Searching</option>
+                            <option value="graph">Graph</option>
+                            <option value="dynamic_programming">Dynamic Programming</option>
+                            <option value="greedy">Greedy</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-gray-400 mb-2">Language</label>
+                        <select id="language" class="w-full md:w-32 bg-dark3 rounded-lg py-2 px-3 text-gray-300 border border-dark3 focus:outline-none focus:border-primary">
+                            <option value="python">Python</option>
+                            <option value="cpp">C++</option>
+                            <option value="java">Java</option>
+                            <option value="javascript">JavaScript</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-gray-400 mb-2">Difficulty</label>
+                        <div class="flex space-x-2">
+                            <button class="difficulty-btn bg-dark3 px-4 py-2 rounded-lg text-gray-300 hover:bg-blue-800 transition" data-difficulty="easy">Easy</button>
+                            <button class="difficulty-btn bg-primary px-4 py-2 rounded-lg text-white transition" data-difficulty="medium">Medium</button>
+                            <button class="difficulty-btn bg-dark3 px-4 py-2 rounded-lg text-gray-300 hover:bg-purple-800 transition" data-difficulty="hard">Hard</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mb-6">
+                <label class="block text-gray-400 mb-2">Problem Statement</label>
+                <textarea id="problemStatement" class="w-full bg-dark3 rounded-xl py-3 px-4 text-gray-300 border border-dark3 focus:outline-none focus:border-primary h-40 resize-none" placeholder="Describe the problem you want to solve. Example: 'Implement a binary search algorithm to find an element in a sorted array.'">Implement an efficient algorithm to sort an array of integers using the QuickSort method. The solution must have O(n log n) average time complexity.</textarea>
+            </div>
+            
+            <button id="generateBtn" class="w-full bg-gradient-to-r from-primary to-secondary text-white py-3 rounded-xl font-bold hover:opacity-90 transition flex items-center justify-center">
+                <i class="fas fa-bolt mr-2"></i> Generate AI-Powered Solution
+            </button>
+        </div>
+        
+        <!-- Solution Output Area -->
+        <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8 mb-16">
+            <div class="bg-dark2 rounded-2xl shadow-2xl p-6">
+                <div class="flex items-center mb-6">
+                    <div class="w-3 h-8 rounded bg-gradient-to-b from-blue-500 to-teal-400 mr-4"></div>
+                    <h3 class="text-2xl font-bold">Generated Code Solution</h3>
+                </div>
+                
+                <div id="solutionArea" class="relative">
+                    <div id="codeEditor" class="code-editor h-96 bg-gray-900 rounded-xl overflow-hidden">
+                        <!-- Code editor will be injected here -->
+                    </div>
+                    
+                    <div id="complexityAnalysis" class="hidden">
+                        <div class="mt-6">
+                            <div class="flex items-center mb-4">
+                                <i class="fas fa-chart-bar text-primary text-xl mr-2"></i>
+                                <h4 class="text-xl font-bold">Complexity Analysis</h4>
+                            </div>
+                            
+                            <div class="time-complexity-chart p-4 mb-6">
+                                <canvas id="complexityChart" height="200"></canvas>
+                            </div>
+                            
+                            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                <div class="bg-dark3 p-4 rounded-xl">
+                                    <div class="text-gray-400 mb-1">Best Time</div>
+                                    <div id="bestTime" class="text-lg font-bold text-green-400">-</div>
+                                </div>
+                                <div class="bg-dark3 p-4 rounded-xl">
+                                    <div class="text-gray-400 mb-1">Average Time</div>
+                                    <div id="avgTime" class="text-lg font-bold text-yellow-400">-</div>
+                                </div>
+                                <div class="bg-dark3 p-4 rounded-xl">
+                                    <div class="text-gray-400 mb-1">Worst Time</div>
+                                    <div id="worstTime" class="text-lg font-bold text-red-400">-</div>
+                                </div>
+                                <div class="bg-dark3 p-4 rounded-xl">
+                                    <div class="text-gray-400 mb-1">Space</div>
+                                    <div id="spaceComplexity" class="text-lg font-bold text-blue-400">-</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="codeAnalysis" class="hidden">
+                        <!-- Visualization controls will be injected here -->
+                    </div>
+                </div>
+                
+                <div class="flex flex-wrap gap-4 mt-6">
+                    <button id="timeComplexityBtn" class="flex-1 bg-gradient-to-r from-blue-600 to-blue-500 text-white py-3 rounded-xl font-semibold hover:opacity-90 transition disabled:opacity-50">
+                        <i class="fas fa-chart-line mr-2"></i> Time Complexity
+                    </button>
+                    <button id="codeAnalysisBtn" class="flex-1 bg-gradient-to-r from-purple-600 to-purple-500 text-white py-3 rounded-xl font-semibold hover:opacity-90 transition disabled:opacity-50">
+                        <i class="fas fa-project-diagram mr-2"></i> Code Visualization
+                    </button>
+                </div>
+            </div>
+            
+            <div class="visualization-area" id="visualizationArea">
+                <div id="visualizationContent" class="w-full h-full flex flex-col items-center justify-center p-4">
+                    <div class="bg-gradient-to-br from-dark3 to-transparent p-8 rounded-2xl backdrop-blur-md">
+                        <div class="w-24 h-24 mx-auto bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center pulse">
+                            <i class="fas fa-cube text-white text-4xl"></i>
+                        </div>
+                        <h4 class="text-2xl font-bold text-center mt-6 mb-3">Algorithm Visualization</h4>
+                        <p class="text-gray-400 text-center max-w-md">
+                            Click "Code Visualization" to see an animated explanation of how the algorithm works step-by-step
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Additional Problems -->
+        <div class="max-w-6xl mx-auto">
+            <div class="flex items-center mb-8">
+                <div class="w-3 h-8 rounded bg-gradient-to-b from-green-500 to-green-400 mr-4"></div>
+                <h3 class="text-2xl font-bold">Explore More Problems</h3>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6" id="sampleProblems">
+                <!-- Sample problems will be loaded here -->
+            </div>
+        </div>
+    </main>
+    
+    <footer class="bg-dark1 border-t border-dark3 py-10 px-4">
+        <div class="max-w-6xl mx-auto">
+            <div class="flex flex-col md:flex-row justify-between">
+                <div class="mb-8 md:mb-0">
+                    <h3 class="flex items-center text-xl font-bold mb-4">
+                        <div class="bg-gradient-to-br from-primary to-secondary w-8 h-8 rounded-xl flex items-center justify-center mr-3">
+                            <i class="fas fa-code text-white text-sm"></i>
+                        </div>
+                        CodeGenius
+                    </h3>
+                    <p class="text-gray-400 max-w-sm">AI-powered platform making competitive programming accessible through visualization and analysis.</p>
+                </div>
+                
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-8">
+                    <div>
+                        <h4 class="text-lg font-semibold mb-4">Resources</h4>
+                        <ul class="space-y-3">
+                            <li><a href="#" class="text-gray-400 hover:text-white transition">Problems</a></li>
+                            <li><a href="#" class="text-gray-400 hover:text-white transition">Tutorials</a></li>
+                            <li><a href="#" class="text-gray-400 hover:text-white transition">Courses</a></li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h4 class="text-lg font-semibold mb-4">Company</h4>
+                        <ul class="space-y-3">
+                            <li><a href="#" class="text-gray-400 hover:text-white transition">About</a></li>
+                            <li><a href="#" class="text-gray-400 hover:text-white transition">Careers</a></li>
+                            <li><a href="#" class="text-gray-400 hover:text-white transition">Contact</a></li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h4 class="text-lg font-semibold mb-4">Connect</h4>
+                        <ul class="space-y-3">
+                            <li><a href="#" class="text-gray-400 hover:text-white transition">GitHub</a></li>
+                            <li><a href="#" class="text-gray-400 hover:text-white transition">Twitter</a></li>
+                            <li><a href="#" class="text-gray-400 hover:text-white transition">Discord</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="border-t border-dark3 mt-10 pt-6 text-center text-gray-400">
+                <p>© 2023 CodeGenius. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+    
+    <script>
+        // Global variables
+        let currentAlgorithm = null;
+        let currentVisualizationData = null;
+        let currentStep = 0;
+        let simulationInterval = null;
+        let complexityChart = null;
+        let fullChart = null;
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize Ace Editor
+            const editor = ace.edit("codeEditor");
+            editor.setTheme("ace/theme/dracula");
+            editor.session.setMode("ace/mode/python");
+            editor.setShowPrintMargin(false);
+            editor.setReadOnly(true);
+            editor.setOptions({
+                fontSize: "14px"
+            });
+            
+            // Set initial editor content
+            const initialCode = `# Welcome to CodeGenius!
+
+# Enter a programming problem above and click "Generate AI-Powered Solution"
+# to get an optimized solution with detailed analysis and visualization.
+
+# Example: "Implement QuickSort algorithm"
+# Example: "Find shortest path using Dijkstra's algorithm"
+# Example: "Solve 0/1 Knapsack problem"`;
+            editor.setValue(initialCode);
+            
+            // Initialize difficulty buttons
+            initializeDifficultyButtons();
+            
+            // Load sample problems
+            loadSampleProblems();
+            
+            // Event listeners
+            document.getElementById('generateBtn').addEventListener('click', generateCode);
+            document.getElementById('timeComplexityBtn').addEventListener('click', showTimeComplexity);
+            document.getElementById('codeAnalysisBtn').addEventListener('click', showCodeVisualization);
+        });
+        
+        function initializeDifficultyButtons() {
+            const difficultyBtns = document.querySelectorAll('.difficulty-btn');
+            difficultyBtns.forEach(btn => {
+                btn.addEventListener('click', function() {
+                    // Remove active class from all buttons
+                    difficultyBtns.forEach(b => {
+                        b.classList.remove('bg-primary', 'text-white');
+                        b.classList.add('bg-dark3', 'text-gray-300');
+                    });
+                    
+                    // Add active class to clicked button
+                    this.classList.remove('bg-dark3', 'text-gray-300');
+                    this.classList.add('bg-primary', 'text-white');
+                });
+            });
+        }
+        
+        function getSelectedDifficulty() {
+            const activeBtn = document.querySelector('.difficulty-btn.bg-primary');
+            return activeBtn ? activeBtn.dataset.difficulty : 'medium';
+        }
+        
+        async function loadSampleProblems() {
+            try {
+                const response = await fetch('/api/sample-problems');
+                const data = await response.json();
+                
+                const container = document.getElementById('sampleProblems');
+                container.innerHTML = '';
+                
+                data.problems.forEach(problem => {
+                    const problemCard = document.createElement('div');
+                    problemCard.className = 'bg-dark2 rounded-2xl p-6 shadow-lg hover:border-l-4 border-green-500 transition cursor-pointer';
+                    problemCard.innerHTML = `
+                        <div class="flex justify-between items-start mb-4">
+                            <h4 class="font-bold text-lg">${problem.title}</h4>
+                            <span class="bg-${getDifficultyColor(problem.difficulty)}-800 text-${getDifficultyColor(problem.difficulty)}-300 text-xs font-bold px-2 py-1 rounded">${problem.difficulty}</span>
+                        </div>
+                        <p class="text-gray-400 mb-6 text-sm">${problem.description}</p>
+                        <div class="flex justify-between">
+                            <div class="text-xs text-gray-500">${problem.category}</div>
+                            <button class="text-primary text-sm font-semibold flex items-center" onclick="loadProblem('${problem.title}')">
+                                Solve <i class="fas fa-arrow-right ml-1 text-xs mt-0.5"></i>
+                            </button>
+                        </div>
+                    `;
+                    container.appendChild(problemCard);
+                });
+            } catch (error) {
+                console.error('Error loading sample problems:', error);
+            }
+        }
+        
+        function getDifficultyColor(difficulty) {
+            switch(difficulty.toLowerCase()) {
+                case 'easy': return 'green';
+                case 'medium': return 'yellow';
+                case 'hard': return 'red';
+                default: return 'yellow';
+            }
+        }
+        
+        function loadProblem(title) {
+            document.getElementById('problemStatement').value = title;
+            generateCode();
+        }
+        
+        async function generateCode() {
+            const generateBtn = document.getElementById('generateBtn');
+            const timeComplexityBtn = document.getElementById('timeComplexityBtn');
+            const codeAnalysisBtn = document.getElementById('codeAnalysisBtn');
+            
+            // Get form data
+            const problem = document.getElementById('problemStatement').value;
+            const algorithmType = document.getElementById('algorithmType').value;
+            const language = document.getElementById('language').value;
+            const difficulty = getSelectedDifficulty();
+            
+            if (!problem.trim()) {
+                alert('Please enter a problem statement');
+                return;
+            }
+            
+            // Show loading state
+            generateBtn.innerHTML = '<i class="fas fa-cog fa-spin mr-2"></i> Generating Solution...';
+            generateBtn.disabled = true;
+            
+            try {
+                const response = await fetch('/api/generate-code', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        problem: problem,
+                        algorithmType: algorithmType,
+                        language: language,
+                        difficulty: difficulty
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    // Update code editor
+                    const editor = ace.edit("codeEditor");
+                    editor.setValue(data.code);
+                    
+                    // Store current algorithm data
+                    currentAlgorithm = data.algorithm;
+                    currentVisualizationData = data.visualization_data;
+                    
+                    // Enable buttons
+                    timeComplexityBtn.disabled = false;
+                    codeAnalysisBtn.disabled = false;
+                    
+                    // Show success state
+                    generateBtn.innerHTML = '<i class="fas fa-check mr-2"></i> Solution Generated!';
+                    generateBtn.classList.remove('from-primary', 'to-secondary');
+                    generateBtn.classList.add('from-green-500', 'to-green-600');
+                    
+                    // Reset after 2 seconds
+                    setTimeout(() => {
+                        generateBtn.innerHTML = '<i class="fas fa-bolt mr-2"></i> Generate AI-Powered Solution';
+                        generateBtn.classList.remove('from-green-500', 'to-green-600');
+                        generateBtn.classList.add('from-primary', 'to-secondary');
+                        generateBtn.disabled = false;
+                    }, 2000);
+                    
+                } else {
+                    throw new Error(data.error || 'Failed to generate code');
+                }
+                
+            } catch (error) {
+                console.error('Error generating code:', error);
+                generateBtn.innerHTML = '<i class="fas fa-exclamation-triangle mr-2"></i> Error Generating Code';
+                generateBtn.classList.remove('from-primary', 'to-secondary');
+                generateBtn.classList.add('from-red-500', 'to-red-600');
+                
+                setTimeout(() => {
+                    generateBtn.innerHTML = '<i class="fas fa-bolt mr-2"></i> Generate AI-Powered Solution';
+                    generateBtn.classList.remove('from-red-500', 'to-red-600');
+                    generateBtn.classList.add('from-primary', 'to-secondary');
+                    generateBtn.disabled = false;
+                }, 2000);
+            }
+        }
+        
+        async function showTimeComplexity() {
+            if (!currentAlgorithm) {
+                alert('Please generate a solution first');
+                return;
+            }
+            
+            const complexitySection = document.getElementById('complexityAnalysis');
+            const codeAnalysisSection = document.getElementById('codeAnalysis');
+            const timeComplexityBtn = document.getElementById('timeComplexityBtn');
+            const codeAnalysisBtn = document.getElementById('codeAnalysisBtn');
+            
+            // Show complexity section, hide code analysis
+            complexitySection.classList.remove('hidden');
+            codeAnalysisSection.classList.add('hidden');
+            
+            // Update button states
+            timeComplexityBtn.classList.add('ring-2', 'ring-blue-400');
+            codeAnalysisBtn.classList.remove('ring-2', 'ring-purple-400');
+            
+            try {
+                const response = await fetch('/api/time-complexity', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        algorithm: currentAlgorithm
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    // Update complexity display
+                    document.getElementById('bestTime').textContent = data.complexity.best_time;
+                    document.getElementById('avgTime').textContent = data.complexity.average_time;
+                    document.getElementById('worstTime').textContent = data.complexity.worst_time;
+                    document.getElementById('spaceComplexity').textContent = data.complexity.space;
+                    
+                    // Update visualization area
+                    updateComplexityVisualization(data);
+                }
+                
+            } catch (error) {
+                console.error('Error loading time complexity:', error);
+            }
+        }
+        
+        function updateComplexityVisualization(data) {
+            const visualContent = document.getElementById('visualizationContent');
+            visualContent.innerHTML = `
+                <div class="w-full h-full p-4">
+                    <div class="mb-4">
+                        <h4 class="text-xl font-bold mb-3">Time Complexity Analysis</h4>
+                        <p class="text-gray-400 mb-4">This chart compares the runtime of different complexity classes showing why ${data.complexity.average_time} is efficient for this implementation.</p>
+                    </div>
+                    <div class="bg-dark3 rounded-xl p-2">
+                        <canvas id="fullChart" height="300"></canvas>
+                    </div>
+                </div>`;
+            
+            // Create complexity comparison chart
+            if (fullChart) {
+                fullChart.destroy();
+            }
+            
+            fullChart = new Chart(document.getElementById('fullChart'), {
+                type: 'line',
+                data: {
+                    labels: data.input_sizes.map(n => n.toString()),
+                    datasets: [
+                        {
+                            label: `${data.complexity.average_time} - ${data.algorithm_name}`,
+                            data: data.algorithm_complexity,
+                            borderColor: '#60a5fa',
+                            backgroundColor: 'rgba(96, 165, 250, 0.1)',
+                            fill: true,
+                            tension: 0.3
+                        },
+                        {
+                            label: 'O(n²)',
+                            data: [0, 100, 10000, 1000000, 100000000],
+                            borderColor: '#f87171',
+                            backgroundColor: 'rgba(248, 113, 113, 0.1)',
+                            fill: true,
+                            tension: 0.3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            type: 'logarithmic',
+                            title: {
+                                display: true,
+                                text: 'Operations (log scale)',
+                                color: '#e2e8f0'
+                            },
+                            ticks: {
+                                color: '#9ca3af'
+                            },
+                            grid: {
+                                color: '#1f2937'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Input Size (n)',
+                                color: '#e2e8f0'
+                            },
+                            ticks: {
+                                color: '#9ca3af'
+                            },
+                            grid: {
+                                color: '#1f2937'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#e2e8f0'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        async function showCodeVisualization() {
+            if (!currentAlgorithm) {
+                alert('Please generate a solution first');
+                return;
+            }
+            
+            const complexitySection = document.getElementById('complexityAnalysis');
+            const codeAnalysisSection = document.getElementById('codeAnalysis');
+            const timeComplexityBtn = document.getElementById('timeComplexityBtn');
+            const codeAnalysisBtn = document.getElementById('codeAnalysisBtn');
+            
+            // Show code analysis section, hide complexity
+            complexitySection.classList.add('hidden');
+            codeAnalysisSection.classList.remove('hidden');
+            
+            // Update button states
+            timeComplexityBtn.classList.remove('ring-2', 'ring-blue-400');
+            codeAnalysisBtn.classList.add('ring-2', 'ring-purple-400');
+            
+            try {
+                const response = await fetch('/api/code-visualization', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        algorithm: currentAlgorithm
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    // Update visualization controls
+                    updateVisualizationControls(data.visualization_data);
+                    
+                    // Update visualization area
+                    updateVisualizationArea(data.visualization_data);
+                }
+                
+            } catch (error) {
+                console.error('Error loading code visualization:', error);
+            }
+        }
+        
+        function updateVisualizationControls(visualizationData) {
+            const codeAnalysisSection = document.getElementById('codeAnalysis');
+            codeAnalysisSection.innerHTML = `
+                <div class="mt-6">
+                    <div class="flex items-center mb-4">
+                        <i class="fas fa-project-diagram text-purple-500 text-xl mr-2"></i>
+                        <h4 class="text-xl font-bold">Algorithm Visualization</h4>
+                    </div>
+                    <div class="bg-dark3 p-4 rounded-xl mb-6">
+                        <p class="text-gray-300 mb-4">This visualization shows how ${currentAlgorithm} algorithm works step-by-step. The pivot element is highlighted in <span class="text-yellow-400 font-bold">yellow</span> and elements being compared are highlighted in <span class="text-red-400 font-bold">red</span> and <span class="text-blue-400 font-bold">blue</span>.</p>
+                        <div class="flex space-x-4">
+                            <div class="flex items-center">
+                                <div class="w-4 h-4 bg-blue-500 rounded-sm mr-2"></div>
+                                <span class="text-xs">Current Element</span>
+                            </div>
+                            <div class="flex items-center">
+                                <div class="w-4 h-4 bg-red-500 rounded-sm mr-2"></div>
+                                <span class="text-xs">Compared Element</span>
+                            </div>
+                            <div class="flex items-center">
+                                <div class="w-4 h-4 bg-yellow-500 rounded-sm mr-2"></div>
+                                <span class="text-xs">Pivot Element</span>
+                            </div>
+                            <div class="flex items-center">
+                                <div class="w-4 h-4 bg-green-500 rounded-sm mr-2"></div>
+                                <span class="text-xs">Completed Part</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-dark3 rounded-xl overflow-hidden">
+                    <div class="p-4 bg-gray-800 text-gray-400 text-sm font-mono">
+                        <div id="activeCodeLine" class="mb-4 text-lg">Algorithm Step-by-Step:</div>
+                        <div id="codeExplanation" class="text-gray-300">Initializing array...</div>
+                    </div>
+                    <div class="p-4">
+                        <div class="flex mb-4 items-center space-x-3">
+                            <div class="flex-1">
+                                <input type="range" id="visualizationSpeed" min="1" max="20" value="8" class="w-full accent-purple-500">
+                            </div>
+                            <div class="text-gray-400 text-sm">
+                                Speed: <span id="speedValue" class="font-bold">8</span>
+                            </div>
+                        </div>
+                        <div class="flex space-x-4">
+                            <button id="prevStep" class="bg-gray-700 hover:bg-gray-600 px-5 py-2 rounded-lg text-sm font-medium transition disabled:opacity-50" disabled>
+                                <i class="fas fa-arrow-left mr-2"></i>Prev
+                            </button>
+                            <button id="playPause" class="bg-purple-600 hover:bg-purple-500 flex-1 py-2 rounded-lg font-medium transition flex items-center justify-center">
+                                <i class="fas fa-play mr-2"></i>Play
+                            </button>
+                            <button id="nextStep" class="bg-gray-700 hover:bg-gray-600 px-5 py-2 rounded-lg text-sm font-medium transition">
+                                Next<i class="fas fa-arrow-right ml-2"></i>
+                            </button>
+                            <button id="resetBtn" class="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded-lg font-medium">
+                                <i class="fas fa-redo"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // Attach event listeners to new controls
+            document.getElementById('visualizationSpeed').addEventListener('input', function(e) {
+                document.getElementById('speedValue').textContent = e.target.value;
+                if (simulationInterval) {
+                    clearInterval(simulationInterval);
+                    startSimulation();
+                }
+            });
+            
+            document.getElementById('playPause').addEventListener('click', togglePlay);
+            document.getElementById('prevStep').addEventListener('click', prevStep);
+            document.getElementById('nextStep').addEventListener('click', nextStep);
+            document.getElementById('resetBtn').addEventListener('click', resetVisualization);
+            
+            // Initialize visualization
+            currentStep = 0;
+            renderVisualizationStep();
+        }
+        
+        function updateVisualizationArea(visualizationData) {
+            const visualContent = document.getElementById('visualizationContent');
+            visualContent.innerHTML = '';
+            
+            const vizArea = document.createElement('div');
+            vizArea.id = 'sortingVisualization';
+            vizArea.className = 'w-full h-full p-4';
+            visualContent.appendChild(vizArea);
+            
+            // Store visualization data globally
+            currentVisualizationData = visualizationData;
+            currentStep = 0;
+            
+            renderVisualizationStep();
+        }
+        
+        function renderVisualizationStep() {
+            if (!currentVisualizationData || !currentVisualizationData.steps) return;
+            
+            const vizArea = document.getElementById('sortingVisualization');
+            if (!vizArea) return;
+            
+            const step = currentVisualizationData.steps[currentStep];
+            if (!step) return;
+            
+            vizArea.innerHTML = '';
+            
+            // Array elements visualization
+            const elementSize = Math.min(Math.max(50, Math.floor(200 / step.array.length)), 80);
+            const containerWidth = elementSize * step.array.length;
+            
+            const container = document.createElement('div');
+            container.style.position = 'relative';
+            container.style.width = `${containerWidth}px`;
+            container.style.height = `${elementSize + 80}px`;
+            container.style.margin = '0 auto';
+            
+            // Display the step name if we're in the sorted state
+            if (step.description === "Array is now sorted!") {
+                const sortedIndicator = document.createElement('div');
+                sortedIndicator.className = 'text-center mb-6';
+                sortedIndicator.innerHTML = `
+                    <div class="inline-block bg-green-900 text-green-300 px-6 py-3 rounded-full text-lg">
+                        <i class="fas fa-check-circle mr-2"></i> Array is fully sorted!
+                    </div>
+                `;
+                vizArea.appendChild(sortedIndicator);
+            }
+            
+            for (let i = 0; i < step.array.length; i++) {
+                const element = document.createElement('div');
+                element.className = 'array-element';
+                element.style.width = `${elementSize}px`;
+                element.style.height = `${elementSize}px`;
+                element.style.left = `${i * elementSize}px`;
+                element.style.top = '40px';
+                element.textContent = step.array[i];
+                
+                // Default appearance
+                element.style.backgroundColor = '#374151';
+                element.style.color = '#f3f4f6';
+                
+                // Highlight pivot
+                if (step.pivot !== null && i === step.pivot) {
+                    element.classList.add('active-element');
+                    element.style.backgroundColor = '#d97706';
+                }
+                
+                // Highlight comparisons
+                if (step.comparisons && step.comparisons.includes(i)) {
+                    element.classList.add('compared-element');
+                }
+                
+                container.appendChild(element);
+            }
+            
+            vizArea.appendChild(container);
+            
+            // Update code explanation
+            const codeExplanation = document.getElementById('codeExplanation');
+            if (codeExplanation) {
+                codeExplanation.textContent = step.description;
+            }
+            
+            // Update navigation buttons
+            const prevBtn = document.getElementById('prevStep');
+            const nextBtn = document.getElementById('nextStep');
+            if (prevBtn) prevBtn.disabled = currentStep === 0;
+            if (nextBtn) nextBtn.disabled = currentStep === currentVisualizationData.steps.length - 1;
+        }
+        
+        function nextStep() {
+            if (currentVisualizationData && currentStep < currentVisualizationData.steps.length - 1) {
+                currentStep++;
+                renderVisualizationStep();
+            }
+        }
+        
+        function prevStep() {
+            if (currentStep > 0) {
+                currentStep--;
+                renderVisualizationStep();
+            }
+        }
+        
+        function resetVisualization() {
+            if (simulationInterval) {
+                clearInterval(simulationInterval);
+                simulationInterval = null;
+            }
+            currentStep = 0;
+            const playBtn = document.getElementById('playPause');
+            if (playBtn) {
+                playBtn.innerHTML = '<i class="fas fa-play mr-2"></i>Play';
+                playBtn.classList.remove('bg-red-600');
+                playBtn.classList.add('bg-purple-600');
+            }
+            renderVisualizationStep();
+        }
+        
+        function togglePlay() {
+            const playBtn = document.getElementById('playPause');
+            
+            if (simulationInterval) {
+                clearInterval(simulationInterval);
+                simulationInterval = null;
+                playBtn.innerHTML = '<i class="fas fa-play mr-2"></i>Play';
+                playBtn.classList.remove('bg-red-600');
+                playBtn.classList.add('bg-purple-600');
+            } else {
+                startSimulation();
+                playBtn.innerHTML = '<i class="fas fa-pause mr-2"></i>Pause';
+                playBtn.classList.remove('bg-purple-600');
+                playBtn.classList.add('bg-red-600');
+            }
+        }
+        
+        function startSimulation() {
+            const speed = document.getElementById('visualizationSpeed').value;
+            simulationInterval = setInterval(() => {
+                if (currentVisualizationData && currentStep < currentVisualizationData.steps.length - 1) {
+                    nextStep();
+                } else {
+                    clearInterval(simulationInterval);
+                    simulationInterval = null;
+                    const playBtn = document.getElementById('playPause');
+                    if (playBtn) {
+                        playBtn.innerHTML = '<i class="fas fa-play mr-2"></i>Play';
+                        playBtn.classList.remove('bg-red-600');
+                        playBtn.classList.add('bg-purple-600');
+                    }
+                }
+            }, 1000 - (speed * 40));
+        }
+    </script>
+</body>
+</html> 
